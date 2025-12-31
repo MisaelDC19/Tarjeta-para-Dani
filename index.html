@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VHS solo para mi Dani vv💜</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+<style>
+  body{
+    margin:0;
+    background:#101010;
+    font-family: 'VT323', monospace;
+    color:white;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    height:100vh;
+    overflow:hidden;
+  }
+
+  #screen{
+    width:90%;
+    max-width:480px;
+    height:65vh;
+    background:#0a0a0a;
+    border-radius:12px;
+    border:2px solid #303030;
+    position:relative;
+    display:flex;
+    flex-direction: column;
+    align-items:center;
+    justify-content:center;
+    overflow: hidden;
+    box-shadow: 0 0 20px rgba(0,0,0,0.5);
+    transition: background 0.5s;
+    perspective: 1000px;
+  }
+
+  /* --- RUIDO ESTÁTICO --- */
+  #static-noise {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 2px, rgba(255, 255, 255, 0.1) 4px, rgba(255, 255, 255, 0.2) 6px
+    ),
+    repeating-linear-gradient(
+      90deg, transparent, transparent 2px, rgba(255, 255, 255, 0.1) 4px
+    );
+    background-color: rgba(20, 20, 20, 0.5);
+    z-index: 20;
+    display: none;
+    pointer-events: none;
+  }
+
+  .tracking-error {
+    animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+    filter: grayscale(100%) contrast(200%);
+  }
+
+  @keyframes shake {
+    10%, 90% { transform: translate3d(-1px, 0, 0); }
+    20%, 80% { transform: translate3d(2px, 0, 0); }
+    30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+    40%, 60% { transform: translate3d(4px, 0, 0); }
+  }
+
+  /* --- ELEMENTOS DE ESQUINA (FRAME) --- */
+  .corner-box {
+    position: absolute;
+    display: none;
+    z-index: 15;
+    align-items: center;
+    gap: 6px;
+    font-size: 16px;
+    text-shadow: 1px 1px 2px black;
+    pointer-events: none;
+    letter-spacing: 1px;
+  }
+  
+  /* --- CAMBIO 1: IMÁGENES DE ESQUINA MÁS PEQUEÑAS (PC) --- */
+  .corner-box img { 
+      width: 50px;  /* Antes 80px */
+      height: 50px; /* Antes 80px */
+      object-fit: contain;
+      image-rendering: pixelated; 
+  }
+  
+  #corner-tr { top: 15px; right: 20px; }
+  #corner-bl { bottom: 15px; left: 20px; }
+  
+  #corner-date {
+    position: absolute;
+    bottom: 15px; right: 20px;
+    font-size: 20px;
+    display: none;
+    z-index: 15;
+    text-shadow: 1px 1px 2px black;
+    letter-spacing: 1px;
+  }
+
+  #playLabel { 
+    position:absolute; 
+    top: 15px; left: 20px; 
+    font-size:24px; 
+    letter-spacing:2px; 
+    display:none; 
+    z-index: 15; 
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.5); 
+  }
+
+  /* --- EFECTO ARCOÍRIS --- */
+  .rainbow-text {
+    background-image: linear-gradient(to left, violet, indigo, blue, green, yellow, orange, red);
+    -webkit-background-clip: text;
+    color: transparent;
+    background-size: 400% 100%;
+    animation: rainbow-move 3s linear infinite;
+    text-shadow: none !important;
+    font-weight: bold;
+  }
+
+  @keyframes rainbow-move { 
+      0% {background-position: 0% 50%;}
+      50% {background-position: 100% 50%;}
+      100% {background-position: 0% 50%;}
+  }
+
+  /* --- CAMBIO 2: IMÁGENES CENTRALES MÁS GRANDES --- */
+  #intro-gif { 
+      max-width: 95%; /* Antes 85% */
+      max-height: 95%; /* Antes 85% */
+      object-fit: contain; z-index: 10; border-radius: 4px; position: absolute; 
+  }
+  
+  #dynamic-media {
+    max-width: 95%; /* Un poco más ancho */
+    max-height: 70%; /* MUCHO más alto (antes 50%) */
+    object-fit: contain; border-radius: 4px; border: 2px solid rgba(255,255,255,0.1);
+    display: none; margin-bottom: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.5);
+    cursor: pointer; transition: transform 0.1s;
+  }
+  #dynamic-media:active { transform: scale(0.98); }
+
+  #message{
+    text-align:center; padding:0 10px; font-size:24px; display:none; z-index: 5; text-shadow: 2px 2px 0px #000; line-height: 1.1; min-height: 50px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* BOTONES */
+  .retro-btn {
+    font-family: 'VT323', monospace; text-transform: uppercase; cursor: pointer; transition: all 0.2s; border-radius:4px;
+    border: 2px solid #fff; background: transparent; color: white;
+  }
+
+  #playBtn{
+    margin-top:20px; padding:10px 30px; font-size:22px; border-color: #3b82f6; color:#3b82f6;
+  }
+  #playBtn:hover { background: #3b82f6; color: white; box-shadow: 0 0 10px #3b82f6; }
+
+  #prizeBtn {
+    display: none;
+    padding: 15px 30px; font-size: 28px; background: #FFD700; color: #000; border: 4px solid #B8860B;
+    animation: pulse 1.5s infinite; z-index: 30;
+  }
+  @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+
+  #replayBtn {
+    display: none; margin-top: 15px; padding: 8px 16px; font-size: 18px; border-color: #32CD32; color: #32CD32; z-index: 35;
+  }
+  #replayBtn:hover { background: #32CD32; color: black; }
+
+  /* --- FLIP CARD --- */
+  #coupon-container { display: none; flex-direction: column; align-items: center; z-index: 30; }
+  .flip-card { background-color: transparent; width: 450px; height: 200px; perspective: 1000px; cursor: pointer; }
+  .flip-card-inner { position: relative; width: 100%; height: 100%; text-align: center; transition: transform 0.8s; transform-style: preserve-3d; }
+  .flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
+  .flip-card-front, .flip-card-back { position: absolute; width: 100%; height: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden; border-radius: 10px; border: 2px dashed white; display: flex; align-items: center; justify-content: center; }
+  .flip-card-front { background: #ffffff00; color: white; }
+  .flip-card-back { background: rgba(255, 255, 255, 0); color: black; transform: rotateY(180deg); }
+  .coupon-img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+  #coupon-text { margin-top: 15px; font-size: 20px; animation: blink 2s infinite; }
+  @keyframes blink { 50% { opacity: 0.5; } }
+
+  /* MÓVIL */
+  @media (max-width: 400px) {
+    #screen { height: 70vh; }
+    .flip-card { width: 220px; height: 130px; }
+    
+    /* --- CAMBIO 3: IMÁGENES DE ESQUINA MÁS PEQUEÑAS (MÓVIL) --- */
+    .corner-box img { width: 40px; height: 40px; } /* Antes 55px */
+    
+    .corner-box span { font-size: 14px; }
+    #corner-date { font-size: 16px; }
+    #playLabel { font-size: 20px; top: 15px; left: 15px; }
+    #message { font-size: 20px; padding: 0 5px; }
+  }
+</style>
+</head>
+
+<body>
+
+<audio id="music" src="assets/music.mp3" loop></audio>
+<audio id="sfx-insert" src="assets/insert.mp3"></audio>
+<audio id="sfx-confetti" src="assets/confetti.mp3"></audio>
+<audio id="sfx-mini" src="assets/mini.mp3"></audio>
+<audio id="sfx-prize-appear" src="assets/prize_appear.mp3"></audio>
+
+<div id="screen">
+  <div id="static-noise"></div>
+
+  <div id="playLabel">REPRODUCIENDO &#9654;</div>
+
+  <div id="corner-tr" class="corner-box"><img src="assets/estrella.gif"><span>TE AMO DANIELA &lt;3</span></div>
+  
+  <div id="corner-bl" class="corner-box"><img src="assets/collar.png"><span>TE ADORO MI VV &lt;3</span></div>
+  
+  <div id="corner-date">11/10/2025</div>
+
+  <img id="intro-gif" src="assets/vhs.gif" alt="Intro">
+  <img id="dynamic-media" src="" alt="Recuerdo" onclick="playMiniSfx()">
+  <div id="message"></div>
+
+  <button id="prizeBtn" class="retro-btn">★ TE GANASTE UN PREMIO VV ★</button>
+
+  <div id="coupon-container">
+    <div class="flip-card" onclick="flipCoupon(this)">
+      <div class="flip-card-inner">
+        <div class="flip-card-front">
+           <img src="assets/CUPON FRONTALP2.png" class="coupon-img" alt="Tapa Cupón">
+        </div>
+        <div class="flip-card-back">
+           <img src="assets/CUPON REVERSOP2.png" class="coupon-img" alt="Premio">
+        </div>
+      </div>
+    </div>
+    <div id="coupon-text">Toca el cupón para ver tu premio</div>
+    <button id="replayBtn" class="retro-btn">↺ REBOBINAR (VER DE NUEVO)</button>
+  </div>
+
+</div>
+
+<button id="playBtn" class="retro-btn">INSERT TAPE</button>
+
+<script>
+  /* --- CONFIGURACIÓN --- */
+  const TIEMPO_POR_MENSAJE = 10000; 
+
+  const contenido = [
+  { 
+    texto: "Hola… tengo algo que decirte, la verdad", 
+    media: "assets/snoopy.gif" 
+  },
+  { 
+    texto: "Contigo aprendí a valorar hasta los momentitos más simples", 
+    media: "assets/corazon.gif" 
+  },
+  { 
+    texto: "Y en serio… me encantas. Me gustas por cómo eres, por tu vibra, por todo tú", 
+    media: "assets/hk k.gif" 
+  },
+  { 
+    texto: "Te amo un montón… y puedo esperar con calma hasta que volvamos a vernos, porque me haría muy feliz", 
+    media: "assets/esqueleto.gif" 
+  },
+  { 
+    texto: "También quiero que sigamos en contacto el próximo año… que podamos seguir hablando jeje", 
+    media: "assets/totoflor.png" 
+  },
+  { 
+    texto: "Ah, y más adelante habrá una pequeña sorpresa :3", 
+    media: "assets/regalo.gif" 
+  },
+  { 
+    texto: "Gracias por todo lo bonito que despertaste en mí", 
+    media: "assets/gracias.gif" 
+  }
+  ];
+  /* ---------------------- */
+
+  const playBtn = document.getElementById("playBtn");
+  const screen = document.getElementById("screen");
+  const introGif = document.getElementById("intro-gif");
+  const dynamicMedia = document.getElementById("dynamic-media");
+  const playLabel = document.getElementById("playLabel");
+  const msgBox = document.getElementById("message");
+  const staticNoise = document.getElementById("static-noise");
+  
+  const prizeBtn = document.getElementById("prizeBtn");
+  const couponContainer = document.getElementById("coupon-container");
+  const couponText = document.getElementById("coupon-text");
+  const replayBtn = document.getElementById("replayBtn");
+
+  const corners = document.querySelectorAll('.corner-box');
+  const cornerDate = document.getElementById('corner-date');
+
+  const music = document.getElementById("music");
+  const sfxInsert = document.getElementById("sfx-insert");
+  const sfxConfetti = document.getElementById("sfx-confetti");
+  const sfxMini = document.getElementById("sfx-mini");
+  const sfxPrizeAppear = document.getElementById("sfx-prize-appear");
+
+  // --- 🔊 AJUSTE DE VOLÚMENES (NUEVO) ---
+  // La escala va de 0.0 (silencio) a 1.0 (máximo)
+  music.volume = 0.7;       // Música de fondo al 40% (así no tapa los efectos)
+  sfxMini.volume = 1.0;     // Sonido de imagen al 100%
+  sfxConfetti.volume = 1.0; // Sonido de confeti al 100%
+  sfxPrizeAppear.volume = 1.0; // Sonido del botón al 100%
+
+  let index = 0;
+
+  function playMiniSfx() {
+    try { sfxMini.currentTime = 0; sfxMini.play(); } catch(e){}
+  }
+
+  playBtn.onclick = () => {
+    playBtn.style.display = "none";
+    try { sfxInsert.play(); } catch(e){}
+
+    setTimeout(async () => {
+      try { await music.play(); } catch(e){}
+      
+      introGif.style.display = "none";
+      screen.style.background = "#0000AA";
+      screen.style.borderColor = "#0000AA";
+      
+      playLabel.style.display = "block";
+      msgBox.style.display = "flex";
+      dynamicMedia.style.display = "block";
+
+      // Mostrar elementos de esquina
+      corners.forEach(c => c.style.display = 'flex');
+      cornerDate.style.display = 'block';
+
+      showSlide();
+    }, 2500);
+  }
+
+  function showSlide(){
+    if (index >= contenido.length) {
+      finishSlideshow();
+      return;
+    }
+
+    triggerGlitch();
+
+    setTimeout(() => {
+      const slideActual = contenido[index];
+      msgBox.innerText = slideActual.texto;
+      dynamicMedia.src = slideActual.media;
+
+      if (index >= contenido.length - 2) {
+        msgBox.classList.add('rainbow-text');
+      } else {
+        msgBox.classList.remove('rainbow-text');
+      }
+
+      index++;
+    }, 200);
+
+    setTimeout(showSlide, TIEMPO_POR_MENSAJE);
+  }
+
+  function triggerGlitch() {
+    staticNoise.style.display = "block";
+    screen.classList.add("tracking-error");
+    setTimeout(() => {
+      staticNoise.style.display = "none";
+      screen.classList.remove("tracking-error");
+    }, 400);
+  }
+
+  function finishSlideshow() {
+    dynamicMedia.style.display = "none";
+    msgBox.style.display = "none";
+    playLabel.style.display = "none";
+    
+    // Ocultar esquinas al terminar
+    corners.forEach(c => c.style.display = 'none');
+    cornerDate.style.display = 'none';
+
+    screen.style.background = "#151515"; 
+    
+    try { sfxPrizeAppear.play(); } catch(e){}
+    prizeBtn.style.display = "block";
+  }
+
+  prizeBtn.onclick = () => {
+    prizeBtn.style.display = "none";
+    couponContainer.style.display = "flex";
+    triggerGlitch();
+  }
+
+  function flipCoupon(cardElement) {
+    const vamosAMostrarPremio = !cardElement.classList.contains("flipped");
+    cardElement.classList.toggle("flipped");
+
+    if (vamosAMostrarPremio) {
+      try { sfxConfetti.currentTime = 0; sfxConfetti.play(); } catch(e){}
+      triggerConfetti();
+    }
+
+    if (replayBtn.style.display !== "block") {
+      setTimeout(() => {
+        couponText.style.display = "none";
+        replayBtn.style.display = "block";
+      }, 800);
+    }
+  }
+
+  function triggerConfetti() {
+    var count = 200; var defaults = { origin: { y: 0.7 } };
+    function fire(particleRatio, opts) { confetti(Object.assign({}, defaults, opts, { particleCount: Math.floor(count * particleRatio) })); }
+    fire(0.25, { spread: 26, startVelocity: 55 }); fire(0.2, { spread: 60 }); fire(0.35, { spread: 100, decay: 0.91, scalar: 0.8 }); fire(0.1, { spread: 120, startVelocity: 25, decay: 0.92, scalar: 1.2 }); fire(0.1, { spread: 120, startVelocity: 45 });
+  }
+
+  replayBtn.onclick = () => { location.reload(); }
+
+</script>
+
+</body>
+</html>
